@@ -6,7 +6,10 @@
 const gate=document.body.querySelector('main').cloneNode(true);
 const introStyle=document.querySelector('#theme').textContent;
 let navigation=0;
+let disposeCarousel=()=>{};
 function showGate(message){
+ disposeCarousel();
+ disposeCarousel=()=>{};
  document.documentElement.lang='ko';
  document.querySelector('#theme').textContent=introStyle;
  document.body.replaceChildren(gate.cloneNode(true));
@@ -25,7 +28,8 @@ async function render(){
  try{
   const bytes=Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
   const key=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt']);
-  const response=await fetch('v4-'+page+'.bin');
+  const version=page==='index'?'v5-':'v4-';
+  const response=await fetch(version+page+'.bin');
   if(!response.ok)throw Error();
   const payload=new Uint8Array(await response.arrayBuffer());
   const data=await crypto.subtle.decrypt({name:'AES-GCM',iv:payload.slice(0,12)},key,payload.slice(12));
@@ -42,9 +46,17 @@ async function render(){
    }
   }
   document.querySelector('#theme').textContent=doc.querySelector('style').textContent;
+  disposeCarousel();
+  disposeCarousel=()=>{};
   document.body.replaceChildren(...doc.body.children);
   for (const video of document.querySelectorAll('video[autoplay]')) {
    video.muted=true;video.playsInline=true;video.play().catch(()=>{});
+  }
+  const carousel=document.querySelector('[data-carousel]');
+  if(carousel){
+   import('./v5-carousel.js').then(({startCarousel})=>{
+    if(ticket===navigation&&carousel.isConnected)disposeCarousel=startCarousel(carousel);
+   }).catch(()=>{});
   }
   document.documentElement.lang='en';document.title=doc.title;
   if(anchor&&document.getElementById(anchor))document.getElementById(anchor).scrollIntoView();
