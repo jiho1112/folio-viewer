@@ -25,7 +25,7 @@ async function render(){
  try{
   const bytes=Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
   const key=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt']);
-  const response=await fetch(page+'.bin?v=3');
+  const response=await fetch('v4-'+page+'.bin');
   if(!response.ok)throw Error();
   const payload=new Uint8Array(await response.arrayBuffer());
   const data=await crypto.subtle.decrypt({name:'AES-GCM',iv:payload.slice(0,12)},key,payload.slice(12));
@@ -47,7 +47,7 @@ async function render(){
    video.muted=true;video.playsInline=true;video.play().catch(()=>{});
   }
   document.documentElement.lang='en';document.title=doc.title;
-  if(anchor==='work')document.getElementById('work')?.scrollIntoView();
+  if(anchor&&document.getElementById(anchor))document.getElementById(anchor).scrollIntoView();
   else scrollTo({top:0,behavior:'instant'});
  }catch{if(ticket===navigation)showGate('작품을 열 수 없습니다. 네트워크 연결과 공유 링크를 확인해 주세요.');}
  finally{if(ticket===navigation)document.body.removeAttribute('aria-busy');}
