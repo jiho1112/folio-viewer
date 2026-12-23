@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Portfolio</title>
+<style id="theme">body{background:#f8f7f2;color:#191b18;font:18px/1.6 Arial,sans-serif;margin:8vw}h1{font-size:clamp(32px,6vw,84px);letter-spacing:-.06em}</style>
+</head><body><main><h1>Private portfolio</h1><p role="status" id="status">전달받은 공유 링크 전체를 열어 주세요.</p></main>
+<script type="module">
+const gate=document.body.querySelector('main').cloneNode(true);
+const introStyle=document.querySelector('#theme').textContent;
+let navigation=0;
+function showGate(message){
+ document.documentElement.lang='ko';
+ document.querySelector('#theme').textContent=introStyle;
+ document.body.replaceChildren(gate.cloneNode(true));
+ document.getElementById('status').textContent=message;
+ document.title='Portfolio';
+}
+async function render(){
+ const ticket=++navigation;
+ const [token,page='index',anchor='']=location.hash.slice(1).split('/');
+ if(!/^[A-Za-z0-9_-]{43}$/.test(token)||!/^(index|p(?:[0-9]|1[01]))$/.test(page)){
+  showGate('전달받은 공유 링크 전체를 열어 주세요.');return;
+ }
+ document.body.setAttribute('aria-busy','true');
+ const status=document.getElementById('status');
+ if(status)status.textContent='작품을 여는 중입니다…';
+ try{
+  const bytes=Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+  const key=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt']);
+  const response=await fetch(page+'.bin');
+  if(!response.ok)throw Error();
+  const payload=new Uint8Array(await response.arrayBuffer());
+  const data=await crypto.subtle.decrypt({name:'AES-GCM',iv:payload.slice(0,12)},key,payload.slice(12));
+  const stream=new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const html=await new Response(stream).text();
+  if(ticket!==navigation)return;
+  const doc=new DOMParser().parseFromString(html,'text/html');
+  for(const a of doc.querySelectorAll('a[href]')){
+   const href=a.getAttribute('href');
+   if(href.startsWith('#'))a.href='#'+token+'/'+page+'/'+href.slice(1);
+   else if(!href.startsWith('https:')){
+    const [path,target]=href.split('#');
+    a.href='#'+token+'/'+path.replace('.html','')+(target?'/'+target:'');
+   }
+  }
+  document.querySelector('#theme').textContent=doc.querySelector('style').textContent;
+  document.body.replaceChildren(...doc.body.children);
+  document.documentElement.lang='en';document.title=doc.title;
+  if(anchor==='work')document.getElementById('work')?.scrollIntoView();
+  else scrollTo({top:0,behavior:'instant'});
+ }catch{if(ticket===navigation)showGate('작품을 열 수 없습니다. 네트워크 연결과 공유 링크를 확인해 주세요.');}
+ finally{if(ticket===navigation)document.body.removeAttribute('aria-busy');}
+}
+addEventListener('hashchange',render);render();
+</script></body></html>
